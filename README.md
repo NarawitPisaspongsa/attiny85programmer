@@ -57,4 +57,25 @@ when libgpiod is not available.  Verify the selected `/dev/spidev1.x` node and
 `/dev/gpiochip0` exist and that the user running AVRDude has permission to
 access them.
 
+Troubleshooting initialization
+------------------------------
+
+Run with at least three verbosity levels to distinguish the stages:
+
+```sh
+avrdude -vvv -C avrdude.conf -c linuxspi -P /dev/spidev1.0 -p attiny85 \
+  -b 100000 -n
+```
+
+- `Unable to open SPI port` means the selected `/dev/spidev1.x` node, overlay,
+  or permissions are wrong.
+- `Using libgpiod` followed by `RESET asserted` means GPIO initialization and
+  reset timing started successfully.
+- `SPI tx/rx` lines show the programming-enable transaction.  For a nonempty
+  programming-enable exchange, compare the returned bytes with the ATTiny85
+  configuration; all `0x00` or all `0xFF` bytes usually indicate wiring, reset,
+  clock speed, chip power, or target-state problems.
+- `AVR device not responding` after valid SPI I/O means RESET, MOSI, MISO,
+  SCK, ground, or target VCC should be checked first.
+
 Narawit Pisaspongsa authorized these changes.

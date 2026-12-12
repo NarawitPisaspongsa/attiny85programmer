@@ -124,26 +124,50 @@ static int linuxspi_spi_duplex(PROGRAMMER* pgm, unsigned char* tx, unsigned char
         return -1; //error
     }
     
+    unsigned int mode = SPI_MODE_0;
+    unsigned int bits = 8;
+    unsigned int speed = pgm->baudrate == 0 ? 400000 : pgm->baudrate;
+
+    if (ioctl(fd, SPI_IOC_WR_MODE, &mode) < 0 ||
+        ioctl(fd, SPI_IOC_WR_BITS_PER_WORD, &bits) < 0 ||
+        ioctl(fd, SPI_IOC_WR_MAX_SPEED_HZ, &speed) < 0) {
+        fprintf(stderr, "\n%s: error: Unable to configure SPI port %s: %s\n",
+                progname, pgm->port, strerror(errno));
+        close(fd);
+        return -1;
+    }
+
     struct spi_ioc_transfer tr = {
         .tx_buf = (unsigned long)tx,
         .rx_buf = (unsigned long)rx,
         .len = len,
         .delay_usecs = 1,
-        //should settle around 400Khz, a standard SPI speed. Adjust using baud parameter (-b)
-        .speed_hz = pgm->baudrate == 0 ? 400000 : pgm->baudrate,
-        .bits_per_word = 8,
+        .speed_hz = speed,
+        .bits_per_word = (unsigned char)bits,
     };
     
     int ret = ioctl(fd, SPI_IOC_MESSAGE(1), &tr);
     close(fd);
     
-    if (ret != len)
+    if (ret < 0)
     {
-        fprintf(stderr, "\n%s: error: Unable to send SPI message\n", progname);
+        fprintf(stderr, "\n%s: error: Unable to send SPI message on %s: %s\n",
+                progname, pgm->port, strerror(errno));
         return -1;
     }
+
+    if (verbose >= 3) {
+        int i;
+        fprintf(stderr, "%s: SPI tx:", progname);
+        for (i = 0; i < len; i++)
+            fprintf(stderr, " %02X", tx[i]);
+        fprintf(stderr, "  rx:");
+        for (i = 0; i < len; i++)
+            fprintf(stderr, " %02X", rx[i]);
+        fprintf(stderr, "\n");
+    }
     
-    return ret;
+    return len;
 }
 
 /**
@@ -433,6 +457,18 @@ static int linuxspi_initialize(PROGRAMMER* pgm, AVRPART* p)
         return -1;
     }
     
+    /* Start a proper ISP reset/enable sequence: release, assert, then delay. */
+    if (linuxspi_gpio_set_direction_value(pgm, pgm->pinno[PIN_AVR_RESET], "out", 1) < 0)
+        return -1;
+    usleep(1000);
+    if (linuxspi_gpio_set_direction_value(pgm, pgm->pinno[PIN_AVR_RESET], "out", 0) < 0)
+        return -1;
+    usleep(20000);
+
+    if (verbose >= 2)
+        fprintf(stderr, "%s: linuxspi: RESET asserted and held low for 20 ms before programming enable\n",
+                progname);
+
     //enable programming on the part
     tries = 0;
     do
@@ -471,7 +507,12 @@ static int linuxspi_program_enable(PROGRAMMER* pgm, AVRPART* p)
     
     memset(cmd, 0, sizeof(cmd));
     avr_set_bits(p->op[AVR_OP_PGM_ENABLE], cmd); //set the cmd
-    pgm->cmd(pgm, cmd, res);
+    if (pgm->cmd(pgm, cmd, res) < 0)
+        return -1;
+
+    if (verbose >= 3)
+        fprintf(stderr, "%s: programming enable response: %02X %02X %02X %02X\n",
+                progname, res[0], res[1], res[2], res[3]);
     
     if (res[2] != cmd[1])
         return -2;
@@ -493,9 +534,11 @@ static int linuxspi_chip_erase(PROGRAMMER* pgm, AVRPART* p)
     memset(cmd, 0, sizeof(cmd));
 
     avr_set_bits(p->op[AVR_OP_CHIP_ERASE], cmd);
-    pgm->cmd(pgm, cmd, res);
+    if (pgm->cmd(pgm, cmd, res) < 0)
+        return -1;
     usleep(p->chip_erase_delay);
-    pgm->initialize(pgm, p);
+    if (pgm->initialize(pgm, p) < 0)
+        return -1;
     
     return 0;
 }
