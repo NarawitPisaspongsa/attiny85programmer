@@ -23,9 +23,9 @@ device-tree overlay.  A typical ATTiny85 DIP-8 connection is:
 |-------------------------|-----------------|------------------|
 | 3.3 V                   | VCC             | 8                |
 | GND                     | GND             | 4                |
-| SPI0 MOSI               | MOSI / PB0      | 5                |
-| SPI0 MISO               | MISO / PB1      | 6                |
-| SPI0 SCLK               | SCK / PB2       | 7                |
+| SPI1 MOSI               | MOSI / PB0      | 5                |
+| SPI1 MISO               | MISO / PB1      | 6                |
+| SPI1 SCLK               | SCK / PB2       | 7                |
 | GPIO reset output       | RESET / PB5     | 1                |
 
 Use the BeagleBone 3.3 V logic level and a suitable SPI reset circuit/level
