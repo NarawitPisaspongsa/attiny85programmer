@@ -1271,8 +1271,8 @@ programmer
   id = "linuxspi";
   desc = "Use Linux SPI device in /dev/spidev*";
   type = "linuxspi";
-  reset = 25;
-  baudrate=400000;
+  reset = 25;        # Replace with the BeagleBone GPIO line offset used for RESET
+  baudrate = 100000; # Conservative default for a typical 1 MHz ATTiny85 clock
 ;
 
 # some ultra cheap programmers use bitbanging on the 

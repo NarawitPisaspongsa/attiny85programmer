@@ -33,18 +33,20 @@ shifter if the target is powered at 5 V.  Never connect a BeagleBone 5 V
 logic voltage directly to its GPIO or SPI pins.  A 100 nF to 1 uF capacitor
 between the target VCC and GND pins, close to the ATTiny85, is recommended.
 
-The current sample programmer configuration defines reset GPIO 25.  For
-example:
+The sample programmer configuration currently uses GPIO line offset 25 as a
+starting value.  This is Raspberry-Pi-oriented configuration legacy and must
+be changed to the BeagleBone GPIO line that actually drives ATTiny85 RESET.
+For example:
 
 ```sh
-./avrdude -C avrdude.conf -c linuxspi -P /dev/spidev1.0 -p attiny85 \
+./avrdude -C avrdude.conf -c linuxspi -P /dev/spidev1.0 -p attiny85 -b 100000 \
   -U flash:w:firmware.hex:i
 ```
 
 After installing, the same command can normally use `/usr/local/etc/avrdude.conf`:
 
 ```sh
-avrdude -c linuxspi -P /dev/spidev1.0 -p attiny85 -U flash:r:firmware.hex:i
+avrdude -c linuxspi -P /dev/spidev1.0 -p attiny85 -b 100000 -U flash:r:firmware.hex:i
 ```
 
 Use `/dev/spidev1.1` instead if the board overlay routes the device to the
