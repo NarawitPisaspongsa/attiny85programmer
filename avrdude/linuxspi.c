@@ -45,6 +45,7 @@
  */
 
 #include <fcntl.h>
+#include <errno.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
 #include <linux/types.h>
@@ -67,10 +68,10 @@
 struct pdata
 {
     unsigned int speedHz;
+    int used_libgpiod;
 #if HAVE_LIBGPIOD
     struct gpiod_chip *gpio_chip;
-    struct gpiod_line *gpio_line;
-    int used_libgpiod;  /* Flag to track if libgpiod was used */
+    struct gpiod_line_request *gpio_request;
 #endif
 };
 
@@ -90,8 +91,6 @@ typedef enum {
 
 //linuxspi specific functions
 static int linuxspi_spi_duplex(PROGRAMMER* pgm, unsigned char* tx, unsigned char* rx, int len);
-static int linuxspi_gpio_op_wr(PROGRAMMER* pgm, LINUXSPI_GPIO_OP op, int gpio, char* val);
-static int linuxspi_gpio_modern(PROGRAMMER* pgm, int gpio_num, int value);
 static int linuxspi_gpio_op_wr_legacy(PROGRAMMER* pgm, LINUXSPI_GPIO_OP op, int gpio, char* val);
 static int linuxspi_gpio_init(PROGRAMMER* pgm, int gpio_num);
 static int linuxspi_gpio_set_direction_value(PROGRAMMER* pgm, int gpio_num, const char* direction, int value);
@@ -194,7 +193,7 @@ static int linuxspi_gpio_op_wr_legacy(PROGRAMMER* pgm, LINUXSPI_GPIO_OP op, int 
         return -1;
     }
     
-    if (fprintf(f, val) < 0)
+    if (fprintf(f, "%s", val) < 0)
     {
         fprintf(stderr, "%s: linuxspi_gpio_op_wr(): Unable to write file %s with %s", progname, fn, val);
         free(fn); //we no longer need the path
@@ -215,37 +214,55 @@ static int linuxspi_gpio_op_wr_legacy(PROGRAMMER* pgm, LINUXSPI_GPIO_OP op, int 
  */
 static int linuxspi_gpio_init(PROGRAMMER* pgm, int gpio_num)
 {
-    IMPORT_PDATA(pgm);
-    
 #if HAVE_LIBGPIOD
-    // Try libgpiod v1.6 API first
+    IMPORT_PDATA(pgm);
+    unsigned int gpio_offset = gpio_num & ~PIN_INVERSE;
+    struct gpiod_line_settings *settings;
+    struct gpiod_line_config *config;
+
     pdata->gpio_chip = gpiod_chip_open("/dev/gpiochip0");
-    if (pdata->gpio_chip) {
-        unsigned int gpio_offset = gpio_num & ~PIN_INVERSE;
-        pdata->gpio_line = gpiod_chip_get_line(pdata->gpio_chip, gpio_offset);
-        
-        if (pdata->gpio_line) {
-            // Request line as output with initial value LOW (reset active)
-            int ret = gpiod_line_request_output(pdata->gpio_line, "avrdude-linuxspi", 0);
-            if (ret == 0) {
-                fprintf(stderr, "%s: info: Using libgpiod for GPIO%d control\n", progname, gpio_offset);
-                pdata->used_libgpiod = 1;
-                return 0;
-            } else {
-                fprintf(stderr, "%s: error: Failed to request GPIO%d as output\n", progname, gpio_offset);
-                pdata->gpio_line = NULL;
-            }
+    if (pdata->gpio_chip != NULL) {
+        settings = gpiod_line_settings_new();
+        config = gpiod_line_config_new();
+        if (settings == NULL || config == NULL) {
+            fprintf(stderr, "%s: error: Unable to allocate libgpiod line configuration\n", progname);
+            if (settings != NULL)
+                gpiod_line_settings_free(settings);
+            if (config != NULL)
+                gpiod_line_config_free(config);
+            gpiod_chip_close(pdata->gpio_chip);
+            pdata->gpio_chip = NULL;
         } else {
-            fprintf(stderr, "%s: error: Failed to get GPIO%d line\n", progname, gpio_offset);
+            enum gpiod_line_value initial = (gpio_num & PIN_INVERSE)
+                ? GPIOD_LINE_VALUE_ACTIVE : GPIOD_LINE_VALUE_INACTIVE;
+
+            gpiod_line_settings_set_direction(settings, GPIOD_LINE_DIRECTION_OUTPUT);
+            gpiod_line_settings_set_output_value(settings, initial);
+            if (gpiod_line_config_add_line_settings(config, &gpio_offset, 1, settings) == 0) {
+                pdata->gpio_request = gpiod_chip_request_lines(pdata->gpio_chip, NULL, config);
+            }
+
+            gpiod_line_settings_free(settings);
+            gpiod_line_config_free(config);
+
+            if (pdata->gpio_request != NULL) {
+                pdata->used_libgpiod = 1;
+                fprintf(stderr, "%s: info: Using libgpiod v2 for GPIO%d control\n", progname, gpio_offset);
+                return 0;
+            }
+
+            fprintf(stderr, "%s: error: Failed to request GPIO%d as output: %s\n",
+                    progname, gpio_offset, strerror(errno));
+            gpiod_chip_close(pdata->gpio_chip);
+            pdata->gpio_chip = NULL;
         }
-        
-        gpiod_chip_close(pdata->gpio_chip);
-        pdata->gpio_chip = NULL;
+    } else {
+        fprintf(stderr, "%s: info: Cannot open /dev/gpiochip0: %s\n", progname, strerror(errno));
     }
 #endif
-    
-    fprintf(stderr, "%s: info: libgpiod not available, falling back to sysfs GPIO\n", progname);
-    return 0; // fallback to legacy will be handled in gpio operations
+
+    fprintf(stderr, "%s: info: Falling back to sysfs GPIO control\n", progname);
+    return 0;
 }
 
 /**
@@ -258,19 +275,20 @@ static int linuxspi_gpio_init(PROGRAMMER* pgm, int gpio_num)
  */
 static int linuxspi_gpio_set_direction_value(PROGRAMMER* pgm, int gpio_num, const char* direction, int value)
 {
-    IMPORT_PDATA(pgm);
-    
 #if HAVE_LIBGPIOD
-    if (pdata->gpio_line) {
-        // Using libgpiod - direction was set during init, just set value
-        int gpio_value = (gpio_num & PIN_INVERSE) ? !value : value;
-        
-        if (gpiod_line_set_value(pdata->gpio_line, gpio_value) == 0) {
+    IMPORT_PDATA(pgm);
+    if (pdata->gpio_request != NULL) {
+        enum gpiod_line_value gpio_value = ((gpio_num & PIN_INVERSE) ? !value : value)
+            ? GPIOD_LINE_VALUE_ACTIVE : GPIOD_LINE_VALUE_INACTIVE;
+
+        if (gpiod_line_request_set_value(pdata->gpio_request,
+                                         gpio_num & ~PIN_INVERSE,
+                                         gpio_value) == 0) {
             return 0;
-        } else {
-            fprintf(stderr, "%s: error: Failed to set GPIO%d value via libgpiod\n", progname, gpio_num & ~PIN_INVERSE);
-            return -1;
         }
+        fprintf(stderr, "%s: error: Failed to set GPIO%d value via libgpiod: %s\n",
+                progname, gpio_num & ~PIN_INVERSE, strerror(errno));
+        return -1;
     }
 #endif
     
@@ -298,54 +316,6 @@ static int linuxspi_gpio_set_direction_value(PROGRAMMER* pgm, int gpio_num, cons
     return 0;
 }
 
-/**
- * @brief Modern GPIO control function with libgpiod and sysfs fallback
- * @param pgm Programmer data
- * @param gpio_num GPIO number  
- * @param value Value to set (0 or 1)
- * @return -1 if failed, 0 otherwise
- */
-static int linuxspi_gpio_modern(PROGRAMMER* pgm, int gpio_num, int value)
-{
-    IMPORT_PDATA(pgm);
-    
-#if HAVE_LIBGPIOD
-    if (pdata->gpio_line) {
-        int gpio_value = (gpio_num & PIN_INVERSE) ? !value : value;
-        
-        if (gpiod_line_set_value(pdata->gpio_line, gpio_value) == 0) {
-            return 0;
-        } else {
-            fprintf(stderr, "%s: error: Failed to set GPIO%d value via libgpiod\n", progname, gpio_num & ~PIN_INVERSE);
-            return -1;
-        }
-    }
-#endif
-    
-    // Fallback to legacy sysfs interface
-    const char* val_str = (gpio_num & PIN_INVERSE) ? (value ? "0" : "1") : (value ? "1" : "0");
-    return linuxspi_gpio_op_wr_legacy(pgm, LINUXSPI_GPIO_VALUE, gpio_num, (char*)val_str);
-}
-
-/**
- * @brief Wrapper function that maintains compatibility with existing interface
- * @param op Operation to perform  
- * @param gpio GPIO number
- * @param val Value string
- * @return -1 if failed, 0 otherwise
- */
-static int linuxspi_gpio_op_wr(PROGRAMMER* pgm, LINUXSPI_GPIO_OP op, int gpio, char* val)
-{
-    // For VALUE operations, try modern GPIO first
-    if (op == LINUXSPI_GPIO_VALUE) {
-        int value = atoi(val);
-        return linuxspi_gpio_modern(pgm, gpio, value);
-    }
-    
-    // For other operations, use legacy interface
-    return linuxspi_gpio_op_wr_legacy(pgm, op, gpio, val);
-}
-
 static void linuxspi_setup(PROGRAMMER* pgm)
 {
     if ((pgm->cookie = malloc(sizeof(struct pdata))) == 0)
@@ -358,7 +328,7 @@ static void linuxspi_setup(PROGRAMMER* pgm)
 #if HAVE_LIBGPIOD
     IMPORT_PDATA(pgm);
     pdata->gpio_chip = NULL;
-    pdata->gpio_line = NULL;
+    pdata->gpio_request = NULL;
     pdata->used_libgpiod = 0;
 #endif
 }
@@ -369,8 +339,7 @@ static void linuxspi_teardown(PROGRAMMER* pgm)
 }
 
 static int linuxspi_open(PROGRAMMER* pgm, char* port)
-{   
-    char* buf;
+{
     
     if (port == 0 || strcmp(port, "unknown") == 0) //unknown port
     {
@@ -409,25 +378,21 @@ static void linuxspi_close(PROGRAMMER* pgm)
     IMPORT_PDATA(pgm);
     
 #if HAVE_LIBGPIOD
-    // Set reset to HIGH (inactive/released state) before cleanup
-    if (pdata->gpio_line) {
-        // Release reset by setting it HIGH (this matches the "in" behavior of sysfs)
-        int release_value = (pgm->pinno[PIN_AVR_RESET] & PIN_INVERSE) ? 0 : 1;
-        gpiod_line_set_value(pdata->gpio_line, release_value);
+    if (pdata->gpio_request != NULL) {
+        unsigned int gpio_offset = pgm->pinno[PIN_AVR_RESET] & ~PIN_INVERSE;
+        enum gpiod_line_value release_value = (pgm->pinno[PIN_AVR_RESET] & PIN_INVERSE)
+            ? GPIOD_LINE_VALUE_INACTIVE : GPIOD_LINE_VALUE_ACTIVE;
+        gpiod_line_request_set_value(pdata->gpio_request, gpio_offset, release_value);
+        gpiod_line_request_release(pdata->gpio_request);
+        pdata->gpio_request = NULL;
     }
-    
-    // Clean up libgpiod resources
-    if (pdata->gpio_line) {
-        gpiod_line_release(pdata->gpio_line);
-        pdata->gpio_line = NULL;
-    }
-    if (pdata->gpio_chip) {
+    if (pdata->gpio_chip != NULL) {
         gpiod_chip_close(pdata->gpio_chip);
         pdata->gpio_chip = NULL;
     }
 #endif
-    
-    // If we used sysfs, clean it up
+
+    // If libgpiod was not used, clean up sysfs.
     if (!pdata->used_libgpiod) {
         char* buf;
         

@@ -47,8 +47,8 @@ Build with GPIO support:
 # Install dependencies
 sudo apt-get install libgpiod-dev
 
-# Configure with GPIO support
-./configure --enable-libgpiod
+# Configure with libgpiod support (auto-detected)
+./configure
 ```
 
 Legacy fallback available for older systems without libgpiod.

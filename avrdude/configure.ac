@@ -195,7 +195,7 @@ fi
 
 AH_TEMPLATE([HAVE_LIBGPIOD],
             [Define if libgpiod support is enabled])
-PKG_CHECK_MODULES([LIBGPIOD], [libgpiod >= 1.6], [have_libgpiod=yes], [have_libgpiod=no])
+PKG_CHECK_MODULES([LIBGPIOD], [libgpiod >= 2.0], [have_libgpiod=yes], [have_libgpiod=no])
 if test "$have_libgpiod" = "yes"; then
     AC_DEFINE([HAVE_LIBGPIOD], [1], [Define if libgpiod is available])
 fi
