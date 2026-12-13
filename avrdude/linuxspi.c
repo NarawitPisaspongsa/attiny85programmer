@@ -153,8 +153,9 @@ static int linuxspi_spi_duplex(PROGRAMMER* pgm, unsigned char* tx, unsigned char
     
     if (ret < 0)
     {
-        fprintf(stderr, "\n%s: error: Unable to send SPI message on %s: %s\n",
-                progname, pgm->port, strerror(errno));
+        fprintf(stderr,
+                "\n%s: error: Unable to send SPI message on %s (mode=%u, bits=%u, speed=%u Hz): %s\n",
+                progname, pgm->port, mode, bits, speed, strerror(errno));
         return -1;
     }
 
