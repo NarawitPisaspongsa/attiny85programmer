@@ -60,13 +60,13 @@ for LinuxSPI.
 
 ## Raspberry Pi 4
 
-Raspberry Pi OS commonly provides SPI on `/dev/spidev0.0` after SPI is enabled.
+Raspberry Pi OS commonly provides SPI on `/dev/spidev1.0` after SPI is enabled.
 Enable SPI with `raspi-config` or the active `/boot/firmware/config.txt` overlay,
 then verify:
 
 ```sh
 sudo raspi-config
-ls -l /dev/spidev0.0
+ls -l /dev/spidev1.0
 ```
 
 Typical wiring:
@@ -79,47 +79,47 @@ Typical wiring:
 Read only, with no writes:
 
 ```sh
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev0.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -U flash:r:attiny85-flash.hex:i
 
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev0.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -U eeprom:r:attiny85-eeprom.hex:i
 ```
 
 Read as Intel HEX, raw binary, or another supported format:
 
 ```sh
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev0.0 -p t85 \
+sudo avrdude-c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -U flash:r:attiny85-flash.bin:r
 
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev0.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -U eeprom:r:attiny85-eeprom.bin:r
 ```
 
 Write flash and EEPROM:
 
 ```sh
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev0.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -U flash:w:attiny85-flash.hex:i
 
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev0.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -U eeprom:w:attiny85-eeprom.hex:i
 ```
 
 Verify existing contents without writing:
 
 ```sh
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev0.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -U flash:v:attiny85-flash.hex:i
 
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev0.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -U eeprom:v:attiny85-eeprom.hex:i
 ```
 
 Erase and write in one invocation:
 
 ```sh
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev0.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -U flash:w:attiny85-flash.hex:i
 ```
 
@@ -127,7 +127,7 @@ With no `-D`, AVRDude performs its configured automatic erase before writing
 flash.  With `-D`, automatic erase is skipped:
 
 ```sh
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev0.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -D -U flash:w:attiny85-flash.hex:i
 ```
 
@@ -137,13 +137,13 @@ expected to erase each page itself.  It does not mean “erase EEPROM.”
 Explicit chip erase:
 
 ```sh
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev0.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -e
 ```
 
 ## Raspberry Pi 5
 
-A Raspberry Pi 5 commonly has `/dev/spidev0.0` or `/dev/spidev10.0` depending
+A Raspberry Pi 5 commonly has `/dev/spidev1.0` or `/dev/spidev10.0` depending
 on the active overlay and SPI controller.  Do not assume the device number.
 Verify it first:
 
@@ -159,26 +159,26 @@ Replace `<device>` in the commands below with the actual node discovered by
 Read/write/verify/erase examples:
 
 ```sh
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev0.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -U flash:r:attiny85-flash.hex:i
 
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev0.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -U eeprom:r:attiny85-eeprom.hex:i
 
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev0.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -U flash:w:attiny85-flash.hex:i
 
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev0.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -U eeprom:w:attiny85-eeprom.hex:i
 
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev0.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -U flash:v:attiny85-flash.hex:i
 
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev0.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -e
 ```
 
-If the kernel exposes `/dev/spidev10.0`, change `-P /dev/spidev0.0` to
+If the kernel exposes `/dev/spidev10.0`, change `-P /dev/spidev1.0` to
 `-P /dev/spidev10.0`.  The GPIO reset line is also board- and overlay-specific;
 the LinuxSPI configuration must use its `/dev/gpiochipN` line offset correctly.
 
@@ -197,33 +197,33 @@ header pin assignments are not universal across overlays.
 Read flash and EEPROM:
 
 ```sh
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev1.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -U flash:r:attiny85-flash.hex:i
 
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev1.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -U eeprom:r:attiny85-eeprom.hex:i
 ```
 
 Write flash and EEPROM:
 
 ```sh
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev1.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -U flash:w:attiny85-flash.hex:i
 
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev1.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -U eeprom:w:attiny85-eeprom.hex:i
 ```
 
 Verify and erase:
 
 ```sh
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev1.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -U flash:v:attiny85-flash.hex:i
 
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev1.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -U eeprom:v:attiny85-eeprom.hex:i
 
-sudo avrdude -C avrdude.conf -c linuxspi -P /dev/spidev1.0 -p t85 \
+sudo avrdude -c linuxspi -P /dev/spidev1.0 -p t85 \
   -b 100000 -e
 ```
 
@@ -251,23 +251,23 @@ line offset and physical header connection are intentionally used.
 Read fuses:
 
 ```sh
-sudo avrdude -C avrdude.conf -c linuxspi -P <spi-device> -p t85 \
+sudo avrdude -c linuxspi -P <spi-device> -p t85 \
   -b 100000 -U lfuse:r:lfuse.txt:h
 
-sudo avrdude -C avrdude.conf -c linuxspi -P <spi-device> -p t85 \
+sudo avrdude -c linuxspi -P <spi-device> -p t85 \
   -b 100000 -U hfuse:r:hfuse.txt:h
 
-sudo avrdude -C avrdude.conf -c linuxspi -P <spi-device> -p t85 \
+sudo avrdude -c linuxspi -P <spi-device> -p t85 \
   -b 100000 -U efuse:r:efuse.txt:h
 
-sudo avrdude -C avrdude.conf -c linuxspi -P <spi-device> -p t85 \
+sudo avrdude -c linuxspi -P <spi-device> -p t85 \
   -b 100000 -U lock:r:lock.txt:h
 ```
 
 Write a fuse only after determining the exact value and clock/frequency impact:
 
 ```sh
-sudo avrdude -C avrdude.conf -c linuxspi -P <spi-device> -p t85 \
+sudo avrdude -c linuxspi -P <spi-device> -p t85 \
   -b 100000 -U lfuse:w:0x62:m
 ```
 
@@ -300,15 +300,15 @@ A safe EEPROM preservation workflow is:
 
 ```sh
 # 1. Back up EEPROM
-sudo avrdude -C avrdude.conf -c linuxspi -P <spi-device> -p t85 \
+sudo avrdude -c linuxspi -P <spi-device> -p t85 \
   -b 100000 -U eeprom:r:eeprom-backup.hex:i
 
 # 2. Erase/write as required
-sudo avrdude -C avrdude.conf -c linuxspi -P <spi-device> -p t85 \
+sudo avrdude -c linuxspi -P <spi-device> -p t85 \
   -b 100000 -e -U flash:w:attiny85-flash.hex:i
 
 # 3. Restore EEPROM
-sudo avrdude -C avrdude.conf -c linuxspi -P <spi-device> -p t85 \
+sudo avrdude -c linuxspi -P <spi-device> -p t85 \
   -b 100000 -U eeprom:w:eeprom-backup.hex:i
 ```
 
@@ -329,23 +329,23 @@ explicitly updated to provide that programmer implementation.
 Check the programmers built into this executable:
 
 ```sh
-./avrdude -C avrdude.conf -c ?
+./avrdude -c ?
 ```
 
 With a compatible USBasp or USBtiny programmer, the ATTiny85 commands are
 changed only at the programmer interface:
 
 ```sh
-sudo avrdude -C avrdude.conf -c usbasp -p t85 -U flash:r:flash.hex:i
-sudo avrdude -C avrdude.conf -c usbasp -p t85 -U eeprom:r:eeprom.hex:i
-sudo avrdude -C avrdude.conf -c usbasp -p t85 -U flash:w:flash.hex:i
-sudo avrdude -C avrdude.conf -c usbasp -p t85 -e
+sudo avrdude -c usbasp -p t85 -U flash:r:flash.hex:i
+sudo avrdude -c usbasp -p t85 -U eeprom:r:eeprom.hex:i
+sudo avrdude -c usbasp -p t85 -U flash:w:flash.hex:i
+sudo avrdude -c usbasp -p t85 -e
 ```
 
 For JTAGICE3 ISP rather than a Linux board:
 
 ```sh
-sudo avrdude -C avrdude.conf -c jtag3isp -P usb -p t85 -U flash:r:flash.hex:i
+sudo avrdude -c jtag3isp -P usb -p t85 -U flash:r:flash.hex:i
 ```
 
 For MPLAB Snap, use a current AVRDude release or downstream package that
@@ -367,7 +367,7 @@ and should be checked with that release's `avrdude -c ?` output before use.
 Example no-write diagnostic:
 
 ```sh
-sudo avrdude -vvvv -C avrdude.conf -c linuxspi -P <spi-device> -p t85 \
+sudo avrdude -vvvv -c linuxspi -P <spi-device> -p t85 \
   -b 100000 -n
 ```
 
