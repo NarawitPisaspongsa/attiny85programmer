@@ -147,7 +147,9 @@ static int linuxspi_spi_duplex(PROGRAMMER* pgm, unsigned char* tx, unsigned char
     };
     
     int ret = ioctl(fd, SPI_IOC_MESSAGE(1), &tr);
+    int saved_errno = errno;
     close(fd);
+    errno = saved_errno;
     
     if (ret < 0)
     {
